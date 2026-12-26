@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.groq.com; media-src blob:">
+<meta name="referrer" content="no-referrer">
+<title>VocalText AI — Har bir qoʻshiqni matnga aylantiring</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 system-ui,sans-serif;color:#e2e8f0;background:#05060f radial-gradient(50rem 30rem at 80% 0,#8b5cf630,transparent 70%) no-repeat}
+main{max-width:720px;margin:auto;padding:24px 16px}
+h1{font-size:clamp(2rem,8vw,3.5rem);line-height:1.1;text-align:center;color:#fff}
+h1 span{background:linear-gradient(90deg,#a78bfa,#38bdf8);-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{margin:0 0 10px;font-size:1.2rem}
+.card{background:#0b0e22;border:1px solid #ffffff1a;border-radius:18px;padding:18px;margin:16px 0}
+.drop{display:block;text-align:center;border:2px dashed #8b5cf680;border-radius:14px;padding:32px 12px;cursor:pointer}
+.drop.over{border-color:#38bdf8;background:#38bdf81a}
+button,.btn{font:600 15px system-ui;border:1px solid #ffffff26;border-radius:12px;padding:10px 16px;background:#ffffff0d;color:#fff;cursor:pointer}
+button.main{width:100%;border:0;background:linear-gradient(90deg,#7c3aed,#0ea5e9);margin-top:12px}
+button:disabled{opacity:.4;cursor:default}
+input,select,textarea{width:100%;font:15px system-ui;color:#fff;background:#05060f;border:1px solid #ffffff26;border-radius:10px;padding:10px;margin:4px 0}
+audio{width:100%;margin-top:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.line{display:flex;gap:8px;align-items:center}
+.line button{flex:none;padding:8px;color:#38bdf8}
+.uncertain{border-color:#fbbf24}
+.muted{color:#94a3b8;font-size:14px}
+.err{color:#fda4af}.warn{color:#fde68a;font-size:14px}
+a{color:#38bdf8}
+progress{width:100%;accent-color:#8b5cf6}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Har bir qoʻshiqni <span>matnga aylantiring.</span></h1>
+<p class="muted" style="text-align:center">Qoʻshiq yuklang yoki kuylang: sunʼiy intellekt soʻzlarini vaqt belgilari bilan yozib beradi.</p>
+
+<details class="card" id="keyBox">
+<summary><b>API kalit</b> <span class="muted" id="keyState"></span></summary>
+<p class="muted"><a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> da bepul kalit oching va shu yerga qoʻying. U faqat shu brauzerda saqlanadi va faqat Groq'ga yuboriladi. Birovning qurilmasida saqlamang.</p>
+<input id="key" type="password" placeholder="gsk_..." autocomplete="off" aria-label="API kalit">
+<div class="row"><button id="saveKey">Saqlash</button><button id="dropKey">Kalitni oʻchirish</button></div>
+</details>
+
+<section class="card">
+<label class="drop" id="drop"><b>Qoʻshiqni tanlang yoki shu yerga tashlang</b><br><span class="muted">MP3, WAV, M4A, FLAC, OGG, WebM</span>
+<input id="file" type="file" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg,.webm" hidden></label>
+<button id="rec" style="width:100%;margin-top:10px">🎙 Mikrofondan yozish</button>
+<p id="name" class="muted"></p>
+<audio id="player" controls hidden></audio>
+<label class="muted">Qoʻshiq tili
+<select id="lang"><option value="">Avtomatik aniqlash</option><option value="uz">Oʻzbek</option><option value="en">Ingliz</option><option value="ru">Rus</option><option value="tr">Turk</option><option value="ar">Arab</option><option value="kk">Qozoq</option><option value="tg">Tojik</option><option value="az">Ozarbayjon</option><option value="fa">Fors</option><option value="ko">Koreys</option><option value="hi">Hind</option></select></label>
+<button class="main" id="go" disabled>Matnga aylantirish</button>
+<progress id="bar" hidden></progress>
+<p id="status" role="status" class="muted"></p>
+<p id="error" role="alert" class="err"></p>
+<p class="muted">Audio matnga aylantirish uchun Groq xizmatiga yuboriladi. Bu sayt uni saqlamaydi.</p>
+</section>
+
+<section class="card" id="result" hidden>
+<h2>Qoʻshiq matni</h2>
+<p class="warn">AI qoʻshiqni xatosiz yozmaydi, matnni tekshiring. Sariq hoshiyali qatorlarga AI ishonchi komil emas.</p>
+<div id="lines"></div>
+<div class="row"><button id="copy">Nusxalash</button><button id="txt">TXT</button><button id="srt">SRT</button></div>
+<p id="note" class="muted" role="status"></p>
+</section>
+
+<section class="card">
+<h2>Tarix</h2>
+<p class="muted">Faqat shu brauzerda saqlanadi.</p>
+<div id="history"></div>
+</section>
+
+<section class="card">
+<h2>Savollar</h2>
+<details><summary>Bu qoʻshiq nomini topadimi?</summary><p class="muted">Yoʻq, faqat aytilayotgan soʻzlarni yozadi.</p></details>
+<details><summary>Qanchalik aniq?</summary><p class="muted">Toza ovozda yaxshiroq. Baland musiqa va tez kuylashda xato koʻpayadi, oʻzbek tilida aniqlik pastroq.</p></details>
+<details><summary>Cheklov bormi?</summary><p class="muted">Groq bepul tarifining limitlari amal qiladi. Katta fayllar boʻlaklab yuboriladi.</p></details>
+</section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+};
+let file = null, url = "", segments = [], current = null, busy = false, recorder = null;
+
+function keyState() {
+  const has = !!store.get("vt_key", "");
+  $("keyState").textContent = has ? "✓ saqlangan" : "— kiritilmagan";
+  if (!has) $("keyBox").open = true;
+}
+$("saveKey").onclick = () => {
+  const v = $("key").value.trim();
+  if (!v.startsWith("gsk_")) return void ($("error").textContent = "Kalit gsk_ bilan boshlanishi kerak.");
+  store.set("vt_key", v); $("key").value = ""; $("error").textContent = ""; $("keyBox").open = false; keyState();
+};
+$("dropKey").onclick = () => { store.set("vt_key", ""); keyState(); };
+
+function choose(f) {
+  if (!f || busy) return;
+  file = f; if (url) URL.revokeObjectURL(url);
+  url = URL.createObjectURL(f);
+  $("player").src = url; $("player").hidden = false;
+  $("name").textContent = f.name; $("go").disabled = false; $("error").textContent = "";
+}
+$("file").onchange = e => { choose(e.target.files[0]); e.target.value = ""; };
+const drop = $("drop");
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); choose(e.dataTransfer.files[0]); };
+
+$("rec").onclick = async () => {
+  if (recorder) return recorder.stop();
+  $("rec").disabled = true;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false } });
+    const parts = [];
+    recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = e => parts.push(e.data);
+    recorder.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      const type = recorder.mimeType.split(";")[0] || "audio/webm";
+      recorder = null; $("rec").textContent = "🎙 Mikrofondan yozish";
+      choose(new File(parts, "yozuv." + (type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm"), { type }));
+    };
+    recorder.start(); $("rec").textContent = "⏹ Yozishni toʻxtatish";
+  } catch { $("error").textContent = "Mikrofonga ruxsat berilmadi yoki mikrofon topilmadi."; }
+  $("rec").disabled = false;
+};
+
+function wav(samples, rate) {
+  const v = new DataView(new ArrayBuffer(44 + samples.length * 2));
+  const str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, "RIFF"); v.setUint32(4, 36 + samples.length * 2, true); str(8, "WAVEfmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, "data"); v.setUint32(40, samples.length * 2, true);
+  samples.forEach((s, i) => v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, s)) * 32767, true));
+  return new Blob([v], { type: "audio/wav" });
+}
+// Small files go as they are; larger ones are resampled to 16 kHz mono and cut into 10-minute parts.
+async function parts(f) {
+  if (f.size <= 24e6) return [{ blob: f, name: f.name, offset: 0 }];
+  if (f.size > 200e6) throw new Error("Fayl 200 MB dan katta.");
+  const ctx = new OfflineAudioContext(1, 1, 16000);
+  let audio;
+  try { audio = await ctx.decodeAudioData(await f.arrayBuffer()); }
+  catch { throw new Error("Brauzer bu faylni ocha olmadi. MP3 formatida sinab koʻring."); }
+  const mono = new Float32Array(audio.length);
+  for (let c = 0; c < audio.numberOfChannels; c++)
+    audio.getChannelData(c).forEach((s, i) => mono[i] += s / audio.numberOfChannels);
+  const size = 600 * audio.sampleRate, out = [];
+  for (let i = 0; i < mono.length; i += size)
+    out.push({ blob: wav(mono.subarray(i, i + size), audio.sampleRate), name: "qism.wav", offset: i / audio.sampleRate });
+  return out;
+}
+
+async function send(part, key, lang) {
+  const form = new FormData();
+  form.set("file", part.blob, part.name);
+  form.set("model", "whisper-large-v3");
+  form.set("response_format", "verbose_json");
+  form.set("temperature", "0");
+  if (lang) form.set("language", lang);
+  let res;
+  try {
+    res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: "Bearer " + key }, body: form });
+  } catch { throw new Error("Groq bilan bogʻlanib boʻlmadi. Internetni tekshiring."); }
+  if (res.status === 401) throw new Error("API kalit notoʻgʻri.");
+  if (res.status === 429) throw new Error("Bepul limit tugadi. Birozdan keyin urinib koʻring.");
+  if (res.status === 413) throw new Error("Fayl juda katta.");
+  if (!res.ok) throw new Error("Groq faylni qayta ishlay olmadi (xato " + res.status + ").");
+  return res.json();
+}
+
+$("go").onclick = async () => {
+  const key = store.get("vt_key", "");
+  $("error").textContent = "";
+  if (!key) { $("keyBox").open = true; return void ($("error").textContent = "Avval API kalitni kiriting."); }
+  busy = true; $("go").disabled = true; $("bar").hidden = false; $("result").hidden = true;
+  const title = file.name.replace(/\.[^.]+$/, "");
+  try {
+    $("status").textContent = "Audio tayyorlanmoqda…";
+    const list = await parts(file), found = [];
+    for (const [i, part] of list.entries()) {
+      $("status").textContent = list.length > 1 ? `${list.length} qismdan ${i + 1}-qismi yozilmoqda…` : "Vokal yozilmoqda…";
+      const data = await send(part, key, $("lang").value);
+      for (const s of data.segments ?? []) {
+        if (!s.text.trim() || (s.no_speech_prob > 0.8 && s.avg_logprob < -1)) continue;
+        found.push({ start: s.start + part.offset, end: s.end + part.offset, text: s.text.trim(), bad: s.avg_logprob < -0.8 || s.no_speech_prob > 0.6 });
+      }
+    }
+    if (!found.length) throw new Error("Soʻzlar topilmadi.");
+    current = { id: Date.now(), title, segments: found };
+    const all = [current, ...store.get("vt_history", [])].slice(0, 20);
+    show(); history_(all);
+    $("note").textContent = store.set("vt_history", all) ? "Tarixga saqlandi." : "Tarixga saqlab boʻlmadi, nusxalab oling.";
+    $("status").textContent = "Tayyor.";
+  } catch (e) { $("error").textContent = e.message; $("status").textContent = ""; }
+  busy = false; $("go").disabled = false; $("bar").hidden = true;
+};
+
+const clock = t => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+function show() {
+  segments = current.segments;
+  $("result").hidden = false; $("note").textContent = "";
+  $("lines").replaceChildren(...segments.map(s => {
+    const row = document.createElement("div"), time = document.createElement("button"), input = document.createElement("input");
+    row.className = "line"; time.textContent = clock(s.start); input.value = s.text; input.dir = "auto";
+    if (s.bad) input.className = "uncertain";
+    time.onclick = () => { if (current.fresh !== false && url) { $("player").currentTime = s.start; $("player").play(); } };
+    input.oninput = () => {
+      s.text = input.value; s.bad = false; input.className = "";
+      store.set("vt_history", store.get("vt_history", []).map(h => h.id === current.id ? { id: h.id, title: h.title, segments } : h));
+    };
+    row.append(time, input); return row;
+  }));
+}
+function history_(all = store.get("vt_history", [])) {
+  $("history").replaceChildren(...(all.length ? all.map(h => {
+    const row = document.createElement("div"), open = document.createElement("button"), del = document.createElement("button");
+    row.className = "line"; open.textContent = h.title; open.style.cssText = "flex:1;text-align:left"; del.textContent = "🗑"; del.ariaLabel = "Oʻchirish";
+    // An old entry has no audio here, so its timestamps must not seek the current file.
+    open.onclick = () => { current = { ...structuredClone(h), fresh: false }; show(); $("result").scrollIntoView(); };
+    del.onclick = () => { if (confirm("Oʻchirilsinmi?")) { const rest = store.get("vt_history", []).filter(x => x.id !== h.id); store.set("vt_history", rest); history_(rest); } };
+    row.append(open, del); return row;
+  }) : [Object.assign(document.createElement("p"), { className: "muted", textContent: "Hozircha boʻsh." })]));
+}
+const text = () => segments.map(s => s.text.trim()).filter(Boolean).join("\n");
+function save(ext, body) {
+  const a = document.createElement("a"), u = URL.createObjectURL(new Blob(["\ufeff" + body], { type: "text/plain" }));
+  a.href = u; a.download = current.title.replace(/[\\/:*?"<>|]/g, "_") + ext; a.click();
+  setTimeout(() => URL.revokeObjectURL(u), 1000);
+}
+const stamp = t => new Date(Math.round(t * 1000)).toISOString().slice(11, 23).replace(".", ",");
+$("copy").onclick = () => navigator.clipboard.writeText(text()).then(() => $("note").textContent = "Nusxalandi.", () => $("note").textContent = "Nusxalab boʻlmadi.");
+$("txt").onclick = () => save(".txt", text());
+$("srt").onclick = () => save(".srt", segments.filter(s => s.text.trim()).map((s, i) => `${i + 1}\n${stamp(s.start)} --> ${stamp(s.end)}\n${s.text.trim()}\n`).join("\n"));
+keyState(); history_();
+</script>
+</body>
+</html>
